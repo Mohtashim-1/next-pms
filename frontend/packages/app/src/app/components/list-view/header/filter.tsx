@@ -40,13 +40,25 @@ import { getCurrencySymbol, mergeClassNames } from "@/lib/utils";
  * @param {Function} props.filter.handleChange - The function to handle the change of the filter.
  * @returns React.FC
  */
+const toQueryParamValue = (
+  value: string | CheckedState | string[] | undefined,
+  isMulti: boolean | undefined
+) => {
+  // Single-select ComboBoxes keep UI value as [scalar]; persist a scalar in the URL
+  // so reloads don't double-wrap into [["employee"]] / treat ["day"] as a non-day rollup.
+  if (!isMulti && Array.isArray(value)) {
+    return value[0] ?? "";
+  }
+  return value;
+};
+
 export const Filter = ({ filter }: { filter: FilterPops }) => {
   const [, setQueryParam] = useQueryParam(filter.queryParameterName ?? "", filter.queryParameterDefault ?? "");
 
   const handleChangeWrapper = (value: string | CheckedState | string[]) => {
     /* Make sure to update query parameters based on changes. */
     if (filter.type != "custom-filter" && !filter.hideQueryParam) {
-      setQueryParam(value);
+      setQueryParam(toQueryParamValue(value, filter.isMultiComboBox) as string | CheckedState | string[]);
     }
     filter?.handleChange(value);
   };
@@ -54,7 +66,12 @@ export const Filter = ({ filter }: { filter: FilterPops }) => {
   useEffect(() => {
     /** This will make sure to update the query parameter state if some filter is removed from the URL. */
     if (filter.type != "custom-filter" && !filter.hideQueryParam) {
-      setQueryParam(filter.value as string | CheckedState | string[]);
+      setQueryParam(
+        toQueryParamValue(filter.value as string | CheckedState | string[], filter.isMultiComboBox) as
+          | string
+          | CheckedState
+          | string[]
+      );
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filter.value, setQueryParam]);

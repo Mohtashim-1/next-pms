@@ -59,6 +59,8 @@ declare global {
         currencies?: string[];
         has_business_unit?: boolean;
         has_industry?: boolean;
+        /** The user is a View-only Manager of some employees (Team page, read-only). */
+        view_only_team?: boolean;
         desk_theme?: string;
         views: ViewState["views"];
         is_calendar_setup: boolean;

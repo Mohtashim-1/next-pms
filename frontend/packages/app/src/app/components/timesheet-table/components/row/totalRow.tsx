@@ -7,8 +7,8 @@ import { floatToTime } from "@next-pms/design-system/utils";
 /**
  * Internal dependencies
  */
-import { expectatedHours, mergeClassNames, getTimesheetColumnBg } from "@/lib/utils";
 import { calculateLeaveHoursForDate, calculateTaskHoursForDate } from "@/lib/timesheetDayTotals";
+import { expectatedHours, mergeClassNames, getTimesheetColumnBg } from "@/lib/utils";
 import { WeekTotal } from "../weekTotal";
 import type { TotalHourRowProps } from "./types";
 
@@ -45,9 +45,6 @@ export const TotalHourRow = ({ leaves, dates, tasks, holidays, workingHour, work
         total += totalHours;
 
         if (holiday) {
-          if (!holiday.weekly_off) {
-            total += workingHour;
-          }
           return (
             <TableCell
               key={date}
@@ -57,7 +54,7 @@ export const TotalHourRow = ({ leaves, dates, tasks, holidays, workingHour, work
                 variant="p"
                 className={mergeClassNames(!holiday.weekly_off && "text-slate-400 dark:text-muted-foreground/60")}
               >
-                {holiday.weekly_off ? floatToTime(totalHours) : floatToTime(workingHour)}
+                {floatToTime(totalHours)}
               </Typography>
             </TableCell>
           );

@@ -8,6 +8,32 @@ READ_ONLY_ROLE = ["Timesheet User", "Projects User"]
 READ_WRITE_ROLE = ["Timesheet Manager", "Projects Manager", "Timesheet Approver", "HR Manager", "HR User"]
 
 
+# Roles that approve any employee's timesheet in their company (HR stage) or administer it.
+APPROVAL_ADMIN_ROLES = {"HR Manager", "HR User", "System Manager"}
+
+
+def get_view_only_employees(manager: str | None) -> list[str]:
+    """Employees who list `manager` as a View-only Manager: visible to them, never approvable."""
+    if not manager or not frappe.db.exists("DocType", "Employee View Manager"):
+        return []
+    return frappe.get_all(
+        "Employee View Manager",
+        filters={"manager": manager, "parenttype": "Employee", "parentfield": "custom_view_only_managers"},
+        pluck="parent",
+    )
+
+
+def is_view_only_for(employee: str, manager: str | None) -> bool:
+    """True when `manager` may only view `employee` — not their line manager or an approval admin."""
+    if not manager or employee == manager or frappe.session.user == "Administrator":
+        return False
+    if set(frappe.get_roles()).intersection(APPROVAL_ADMIN_ROLES):
+        return False
+    if frappe.db.get_value("Employee", employee, "reports_to") == manager:
+        return False
+    return employee in get_view_only_employees(manager)
+
+
 def has_write_access():
     roles = frappe.get_roles()
     return set(roles).intersection(READ_WRITE_ROLE)
@@ -176,6 +202,9 @@ def employee_has_higher_access(employee: str, ptype: str = "read") -> bool:
         return True
     roles = frappe.get_roles()
     session_employee = get_employee_from_user()
+    # View-only managers read their assigned employees' timesheets but never change them.
+    if is_view_only_for(employee, session_employee):
+        return ptype == "read"
     if (
         set(roles).intersection(["Projects Manager", "Projects User"])
         and ptype == "write"

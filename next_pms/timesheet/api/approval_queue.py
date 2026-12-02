@@ -63,6 +63,10 @@ def _assert_can_act(doc):
     else:
         if "Timesheet Approver" not in roles:
             throw(_("Only a Timesheet Approver can complete Line Manager approval."))
+        from .utils import is_view_only_for
+
+        if is_view_only_for(doc.employee, actor.name):
+            throw(_("You have view-only access to this employee's timesheets."))
         assigned = doc.get("custom_timesheet_approver")
         # Enforce the selected Line Manager when one was saved on submit.
         if assigned and assigned != actor.name:

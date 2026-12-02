@@ -22,6 +22,7 @@ import { ResourceFormContext } from "../../store/resourceFormContext";
 import { TeamContext } from "../../store/teamContext";
 import type { AllocationDataProps } from "../../store/types";
 import { getIsBillableValue } from "../../utils/helper";
+import { formatHours } from "../../utils/rollup";
 
 type AssignmentDrilldownSheetProps = {
   onSubmit: (oldData: AllocationDataProps, data: AllocationDataProps) => void;
@@ -76,7 +77,7 @@ export const AssignmentDrilldownSheet = ({ onSubmit }: AssignmentDrilldownSheetP
               Allocated / Capacity
             </Typography>
             <Typography variant="p" className="font-medium">
-              {drilldown.allocatedHours}h / {drilldown.capacityHours}h
+              {formatHours(drilldown.allocatedHours)}h / {formatHours(drilldown.capacityHours)}h
             </Typography>
           </div>
 

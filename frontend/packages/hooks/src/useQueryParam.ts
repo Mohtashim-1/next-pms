@@ -6,15 +6,65 @@ import { useLocation } from "react-router-dom";
 
 type UseQueryParam<T> = [T, Dispatch<SetStateAction<T>>];
 
+/**
+ * Select-list filters historically wrote JSON arrays like ["employee"].
+ * After another wrap that becomes [["employee"]], which breaks scalar readers
+ * (e.g. rollup-period=["day"] is truthy but !== "day" → Month Total headers).
+ */
+function unwrapScalar(value: unknown): unknown {
+    let current = value;
+    while (Array.isArray(current)) {
+        if (current.length === 0) {
+            return undefined;
+        }
+        current = current[0];
+    }
+    return current;
+}
+
+function normalizeQueryParamValue<T>(rawValue: unknown, initialState: T): T {
+    if (typeof initialState === "string") {
+        const unwrapped = unwrapScalar(rawValue);
+        if (typeof unwrapped === "string" && unwrapped !== "") {
+            return unwrapped as T;
+        }
+        return initialState;
+    }
+
+    // Keep real multi-select arrays, but flatten accidental extra nesting:
+    // [["a","b"]] → ["a","b"], [["a"]] → ["a"]
+    if (Array.isArray(initialState) && Array.isArray(rawValue)) {
+        if (rawValue.length === 1 && Array.isArray(rawValue[0])) {
+            return rawValue[0] as T;
+        }
+        return rawValue as T;
+    }
+
+    return rawValue as T;
+}
+
 function parseQueryParamValue<T>(raw: string | null, initialState: T): T {
     if (raw === null || raw === "") {
         return initialState;
     }
     try {
-        return JSON.parse(raw) as T;
+        return normalizeQueryParamValue(JSON.parse(raw), initialState);
     } catch {
-        return raw as T;
+        return normalizeQueryParamValue(raw, initialState);
     }
+}
+
+function serializeQueryParamValue(value: unknown): string {
+    if (typeof value === "string") {
+        return JSON.stringify(value);
+    }
+    if (Array.isArray(value)) {
+        // Defend against nested [["employee"]] writes from stale state
+        const flat =
+            value.length === 1 && Array.isArray(value[0]) ? value[0] : value;
+        return JSON.stringify(flat);
+    }
+    return JSON.stringify(value);
 }
 
 export const useQueryParam = <T>(
@@ -32,14 +82,15 @@ export const useQueryParam = <T>(
     });
     useEffect(() => {
         const currentSearchParams = new URLSearchParams(window.location.search);
+        const normalized = normalizeQueryParamValue(value, initialState);
 
         // Update the query parameter with the current state value
         if (
-            value !== null &&
-            value !== "" &&
-            !(Array.isArray(value) && value.length === 0)
+            normalized !== null &&
+            normalized !== "" &&
+            !(Array.isArray(normalized) && normalized.length === 0)
         ) {
-            currentSearchParams.set(param, JSON.stringify(value));
+            currentSearchParams.set(param, serializeQueryParamValue(normalized));
         } else {
             // Remove the query parameter if the value is null or empty
             currentSearchParams.delete(param);
@@ -52,6 +103,8 @@ export const useQueryParam = <T>(
 
         // Update the browser's history without triggering a page reload
         window.history.replaceState(window.history.state, "", newUrl);
+        // initialState is a stable default for this hook instance
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [param, value, location.pathname]);
 
     return [value, setValue];

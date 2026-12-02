@@ -39,8 +39,8 @@ def execute(filters=None):
 	return columns, data
 
 
-def _company_list(filters) -> list[str]:
-	raw = filters.get("company")
+def _filter_list(filters, key: str) -> list[str]:
+	raw = filters.get(key)
 	if raw in (None, "", [], ()):
 		return []
 	if isinstance(raw, str):
@@ -60,6 +60,10 @@ def _company_list(filters) -> list[str]:
 	return [str(raw)]
 
 
+def _company_list(filters) -> list[str]:
+	return _filter_list(filters, "company")
+
+
 def get_data(meta, filters=None):
 	start_date = filters.get("from")
 	end_date = filters.get("to")
@@ -75,6 +79,9 @@ def get_data(meta, filters=None):
 	companies = _company_list(filters)
 	if companies:
 		emp_filters["company"] = ["in", companies]
+	departments = _filter_list(filters, "department")
+	if departments:
+		emp_filters["department"] = ["in", departments]
 
 	employees = frappe.get_all(
 		"Employee",

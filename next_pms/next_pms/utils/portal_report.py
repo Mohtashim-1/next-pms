@@ -313,6 +313,7 @@ PORTAL_REPORT_FILTERS: dict[str, list[dict]] = {
 		{"fieldname": "from", "label": "From Date", "fieldtype": "Date", "default": "month_ago"},
 		{"fieldname": "to", "label": "To Date", "fieldtype": "Date", "default": "today"},
 		{"fieldname": "company", "label": "Company", "fieldtype": "MultiSelectList", "options": "Company"},
+		{"fieldname": "department", "label": "Department", "fieldtype": "MultiSelectList", "options": "Department"},
 	],
 	"Employee Billability": [
 		{"fieldname": "status", "label": "Employee Status", "fieldtype": "Select", "options": "\nActive\nInactive\nSuspended\nLeft", "default": "Active"},
@@ -383,8 +384,10 @@ PORTAL_REPORT_FILTERS: dict[str, list[dict]] = {
 		# Give a forward-looking month so capacity is meaningful.
 		{"fieldname": "from", "label": "From", "fieldtype": "Date", "default": "today"},
 		{"fieldname": "to", "label": "To", "fieldtype": "Date", "default": "month_ahead"},
+		{"fieldname": "company", "label": "Company", "fieldtype": "MultiSelectList", "options": "Company"},
+		{"fieldname": "department", "label": "Department", "fieldtype": "MultiSelectList", "options": "Department"},
 		# Flat employee view avoids the stock aggregate divide-by-zero on empty groups.
-		{"fieldname": "group_by", "label": "Group By", "fieldtype": "Select", "options": "employee\nbusiness_unit\ndesignation", "default": "employee"},
+		{"fieldname": "group_by", "label": "Group By", "fieldtype": "Select", "options": "employee\nbusiness_unit\ndesignation", "default": "employee", "description": "Employee uses reporting hierarchy with expand/collapse"},
 		{"fieldname": "aggregate", "label": "Aggregate", "fieldtype": "Check", "default": 0},
 	],
 }

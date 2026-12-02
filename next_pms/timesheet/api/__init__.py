@@ -58,6 +58,24 @@ def _intersect_values(current, candidates):
     return current & candidates
 
 
+# Roles that see every employee on the Team page.
+TEAM_WIDE_ROLES = {"Timesheet Manager", "Projects Manager", "Projects User", "HR Manager", "HR User", "System Manager", "Team Lead"}
+
+
+def _single_value(value):
+    """A single-select filter can arrive wrapped by the UI ('["X"]' or '[["X"]]'); unwrap it to "X"."""
+    import json
+
+    if isinstance(value, str) and value.lstrip().startswith("["):
+        try:
+            value = json.loads(value)
+        except ValueError:
+            return value
+    while isinstance(value, (list, tuple)):
+        value = value[0] if value else ""
+    return value
+
+
 def filter_employees(
     employee_name=None,
     department=None,
@@ -82,6 +100,14 @@ def filter_employees(
 
     if not ignore_permissions:
         ignore_permissions = set(current_roles).intersection(["Timesheet User", "Timesheet Manager"])
+        # A plain Timesheet User who is a View-only Manager sees only themselves and the
+        # employees assigned to them — not everyone (handled with the permission path below).
+        if ignore_permissions and not set(current_roles).intersection(TEAM_WIDE_ROLES):
+            from .employee import get_employee_from_user
+            from .utils import get_view_only_employees
+
+            if get_view_only_employees(get_employee_from_user()):
+                ignore_permissions = False
 
     fields = ["name", "image", "employee_name", "department", "designation", "branch", "user_id"]
     has_business_unit_field = frappe.db.has_column("Employee", "custom_business_unit")
@@ -93,7 +119,7 @@ def filter_employees(
     or_filters = {}
 
     if reports_to:
-        filters["reports_to"] = reports_to
+        filters["reports_to"] = _single_value(reports_to)
 
     department = _as_list(department)
     business_unit = _as_list(business_unit)
@@ -208,6 +234,25 @@ def filter_employees(
 
     if ignore_default_filters:
         filters.pop("status", None)
+
+    if not ignore_permissions:
+        # View-only managers also see the employees assigned to them, outside their reports_to tree.
+        from .employee import get_employee_from_user
+        from .utils import get_view_only_employees
+
+        me = get_employee_from_user()
+        assigned = get_view_only_employees(me)
+        if assigned:
+            if frappe.has_permission("Employee", "read"):
+                permitted = set(get_list("Employee", pluck="name", limit_page_length=0))
+            else:
+                # e.g. a plain Timesheet User: themselves and their own reporting tree.
+                permitted = {me, *frappe.db.get_descendants("Employee", me)} if me else set()
+            permitted |= set(assigned)
+            if "name" in filters:
+                permitted &= set(filters["name"][1])
+            filters["name"] = ["in", list(permitted) or [""]]
+            ignore_permissions = True
 
     employees = get_list(
         "Employee",

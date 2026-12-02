@@ -23,6 +23,7 @@ import { ResourceFormContext } from "../../../store/resourceFormContext";
 import { TimeLineContext } from "../../../store/timeLineContext";
 import type { PermissionProps, Skill, TimeLineContextState } from "../../../store/types";
 import SkillSearch from "../../../team/components/skillSearch";
+import { firstSelectValue } from "../../../utils/rollup";
 import { createFilter } from "../../utils";
 import type { TimelineColorMode, TimelineZoomLevel } from "../../timelineZoom";
 
@@ -137,7 +138,10 @@ const ResourceTimLineHeaderSection = ({ viewData }: { viewData: ViewData }) => {
       userGroup: teamParam && teamParam.length > 0 ? teamParam : viewData.filters.userGroup ?? [],
       branch: locationParam && locationParam.length > 0 ? locationParam : viewData.filters.branch ?? [],
       roles: roleParam && roleParam.length > 0 ? roleParam : viewData.filters.roles ?? [],
-      groupBy: groupByParam || (viewData.filters.groupBy as ResourceGroupByDimension) || "employee",
+      groupBy: firstSelectValue(
+        groupByParam || viewData.filters.groupBy,
+        "employee"
+      ) as ResourceGroupByDimension,
       isShowMonth: viewData.filters.isShowMonth,
       zoomLevel: (viewData.filters.zoomLevel as TimelineZoomLevel) ?? (viewData.filters.isShowMonth ? "month" : "week"),
       colorMode: (viewData.filters.colorMode as TimelineColorMode) ?? "project",
@@ -252,13 +256,13 @@ const ResourceTimLineHeaderSection = ({ viewData }: { viewData: ViewData }) => {
     {
       queryParameterName: "group-by",
       handleChange: (value: string | string[]) => {
-        updateGroupBy((value as ResourceGroupByDimension) || "employee");
+        updateGroupBy(firstSelectValue(value, "employee") as ResourceGroupByDimension);
       },
       handleDelete: () => {
         updateGroupBy("employee");
       },
       type: "select-list",
-      value: [filters.groupBy ?? "employee"],
+      value: [firstSelectValue(filters.groupBy, "employee")],
       shouldFilterComboBox: false,
       isMultiComboBox: false,
       label: "Group By",
@@ -268,7 +272,7 @@ const ResourceTimLineHeaderSection = ({ viewData }: { viewData: ViewData }) => {
           value: dimension,
         })
       ),
-      queryParameterDefault: ["employee"],
+      queryParameterDefault: "employee",
     },
     {
       queryParameterName: "department",

@@ -59,13 +59,15 @@ export function Router() {
           <Route path={REPORTS} element={<Reports />} />
           <Route path={`${REPORTS}/view/:reportName`} element={<ReportViewer />} />
         </Route>
-        <Route element={<PmRoute />}>
-          <Route path={HOME} element={<Home />} />
+        <Route element={<TeamRoute />}>
           <Route path={TEAM}>
             <Route path={`${TEAM}/`} element={<Team />} />
             <Route path="approvals" element={<TeamApprovals />} />
             <Route path={`${TEAM}/employee/:id?`} element={<EmployeeDetail />} />
           </Route>
+        </Route>
+        <Route element={<PmRoute />}>
+          <Route path={HOME} element={<Home />} />
           <Route path={PROJECT}>
             <Route path={`${PROJECT}/`} element={<Project />} />
             <Route path={`${PROJECT}/invoicing`} element={<ClientInvoicing />} />
@@ -133,6 +135,19 @@ const AuthenticatedRoute = () => {
 const PmRoute = () => {
   const user = useSelector((state: RootState) => state.user);
   const hasAccess = user.roles.some((role: string) => PM_ACCESS_ROLES.includes(role));
+
+  if (!hasAccess) {
+    return <Navigate to={TIMESHEET} />;
+  }
+
+  return <Outlet />;
+};
+
+/** Team page: managers, plus View-only Managers (server limits them to their assigned employees). */
+const TeamRoute = () => {
+  const user = useSelector((state: RootState) => state.user);
+  const hasAccess =
+    user.roles.some((role: string) => PM_ACCESS_ROLES.includes(role)) || Boolean(window.frappe?.boot?.view_only_team);
 
   if (!hasAccess) {
     return <Navigate to={TIMESHEET} />;

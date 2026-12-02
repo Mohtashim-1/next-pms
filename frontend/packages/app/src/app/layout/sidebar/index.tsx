@@ -348,7 +348,9 @@ const Sidebar = () => {
         <div className="overflow-y-auto no-scrollbar">
           <div className="pt-3 h-fit  flex flex-col gap-y-2  ">
             {routes.map((route: Route) => {
-              if (route.isPmRoute && !hasPmRole) return null;
+              // View-only Managers get the Team page (their assigned employees, read-only).
+              const viewOnlyTeam = Boolean(window.frappe?.boot?.view_only_team) && route.key === "team";
+              if (route.isPmRoute && !hasPmRole && !viewOnlyTeam) return null;
               return route.children ? (
                 <React.Fragment key={route.key}>
                   <Button

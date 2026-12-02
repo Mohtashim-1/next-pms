@@ -607,9 +607,15 @@ def _resolve_duration_time_slot(
     return candidate_start, candidate_end, float(hours)
 
 
-def _get_timesheet_view_min_date():
-    """Regular employees only see the current calendar month on their timesheet."""
+def _get_timesheet_view_min_date(employee: str | None = None):
+    """Regular employees only see the current calendar month on their own timesheet.
+
+    Viewing someone else's (e.g. as their View-only Manager) is governed by the access check
+    instead, so it shows the full history like it does for managers.
+    """
     if has_write_access():
+        return None
+    if employee and employee != get_employee_from_user():
         return None
     return get_first_day(getdate())
 
@@ -637,7 +643,7 @@ def get_timesheet_data(
     if current_month_only:
         min_view_date, max_view_date = _get_current_month_bounds()
     else:
-        min_view_date = _get_timesheet_view_min_date()
+        min_view_date = _get_timesheet_view_min_date(employee)
         max_view_date = None
 
     def generate_week_data(
@@ -722,6 +728,11 @@ def get_timesheet_data(
 
     hour_detail = get_employee_working_hours(employee)
     res = {**hour_detail}
+    # View-only managers see the week but get no approve / edit controls.
+    from .employee import get_employee_from_user
+    from .utils import is_view_only_for
+
+    res["view_only"] = bool(employee) and is_view_only_for(employee, get_employee_from_user())
 
     if not employee and frappe.session.user == "Administrator":
         res["data"] = generate_week_data(

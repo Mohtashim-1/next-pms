@@ -6,7 +6,8 @@ frappe.query_reports["Spare Capacity Report"] = {
   tree: true,
   name_field: "name",
   parent_field: "reports_to",
-  initial_depth: 2,
+  // Start mostly collapsed so manager rows show expand toggles (like P&L / Profitability)
+  initial_depth: 0,
   formatter: function (value, row, column, data, default_formatter) {
     value = default_formatter(value, row, column, data);
 
@@ -115,6 +116,28 @@ const setup_filters = () => {
       });
     }
 
+    frappe.query_reports["Spare Capacity Report"].filters.push({
+      fieldname: "company",
+      label: __("Company"),
+      fieldtype: "MultiSelectList",
+      options: "Company",
+      reqd: 0,
+      get_data: function (txt) {
+        return frappe.db.get_link_options("Company", txt);
+      },
+    });
+
+    frappe.query_reports["Spare Capacity Report"].filters.push({
+      fieldname: "department",
+      label: __("Department"),
+      fieldtype: "MultiSelectList",
+      options: "Department",
+      reqd: 0,
+      get_data: function (txt) {
+        return frappe.db.get_link_options("Department", txt);
+      },
+    });
+
     const buField = fields.find((field) => field.fieldtype === "Link" && field.options === buDoctype);
     if (buField) {
       frappe.query_reports["Spare Capacity Report"].filters.push({
@@ -127,18 +150,23 @@ const setup_filters = () => {
           return frappe.db.get_link_options(buDoctype, txt);
         },
       });
-      frappe.query_reports["Spare Capacity Report"].filters.push({
-        fieldname: "group_by",
-        label: __("Group By"),
-        fieldtype: "Select",
-        options: [
-          { value: "employee", label: __("Employee") },
-          { value: "business_unit", label: __("Business Unit") },
-          { value: "designation", label: __("Designation") },
-        ],
-        default: "business_unit",
-      });
     }
+
+    const groupByOptions = [
+      { value: "employee", label: __("Employee (Reporting Hierarchy)") },
+      { value: "designation", label: __("Designation") },
+    ];
+    if (buField) {
+      groupByOptions.splice(1, 0, { value: "business_unit", label: __("Business Unit") });
+    }
+    frappe.query_reports["Spare Capacity Report"].filters.push({
+      fieldname: "group_by",
+      label: __("Group By"),
+      fieldtype: "Select",
+      options: groupByOptions,
+      default: "employee",
+    });
+
     frappe.query_reports["Spare Capacity Report"].filters.push({
       fieldname: "designation",
       label: __("Designation"),

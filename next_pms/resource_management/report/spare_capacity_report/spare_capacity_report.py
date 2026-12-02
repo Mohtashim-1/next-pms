@@ -44,7 +44,8 @@ def get_data(filters=None, has_bu_field=False):
     start_date = filters.get("from")
     end_date = filters.get("to")
     aggregate = filters.get("aggregate", False)
-    group_by = filters.get("group_by", "business_unit")
+    # Default to reporting hierarchy so the report behaves like P&L expand/collapse
+    group_by = filters.get("group_by") or "employee"
     currency = filters.get("currency") or "USD"
     fields = get_employee_fields(has_bu_field)
 
@@ -59,13 +60,7 @@ def get_data(filters=None, has_bu_field=False):
     employees = data.get("level", [])
     parent_child_map = data.get("with_children", {})
 
-    #  We need to update the indent value for each employee.
-    #  If employee has a level, we set indent to that level,
-    #  otherwise we set it to 0.
-    #  We need to set has_value to True if the employee has any children based on the parent_child_map.
     for emp in employees:
-        emp.indent = emp.level or 0
-        emp.has_value = len(parent_child_map.get(emp.name, {}).get("childrens", [])) > 0
         emp.is_employee = True
 
     employee_names = [emp.name for emp in employees if emp.get("is_employee", False)]
@@ -135,6 +130,7 @@ def get_data(filters=None, has_bu_field=False):
 
     if group_by == "employee":
         employees = sort_by_reports_to(employees)
+        _apply_reports_to_tree_meta(employees)
     elif group_by == "business_unit":
         employees = sort_by_business_unit(employees, has_bu_field, currency)
     elif group_by == "designation":
@@ -192,6 +188,39 @@ def get_data(filters=None, has_bu_field=False):
             root_emp.percentage_capacity_available = actual_per if actual_per is not None else 0
 
     return employees
+
+
+def _apply_reports_to_tree_meta(employees):
+    """Rebuild indent / has_value after filters so expand/collapse matches visible rows."""
+    visible = {emp.name for emp in employees}
+    children_by_parent = {}
+    for emp in employees:
+        parent = emp.get("reports_to")
+        if parent and parent in visible:
+            children_by_parent.setdefault(parent, []).append(emp.name)
+        else:
+            emp.reports_to = None
+
+    def depth_for(emp_name, memo, stack):
+        if emp_name in memo:
+            return memo[emp_name]
+        if emp_name in stack:
+            memo[emp_name] = 0
+            return 0
+        emp = next((row for row in employees if row.name == emp_name), None)
+        parent = emp.get("reports_to") if emp else None
+        if not parent or parent not in visible:
+            memo[emp_name] = 0
+            return 0
+        stack.add(emp_name)
+        memo[emp_name] = depth_for(parent, memo, stack) + 1
+        stack.discard(emp_name)
+        return memo[emp_name]
+
+    depth_memo = {}
+    for emp in employees:
+        emp.indent = depth_for(emp.name, depth_memo, set())
+        emp.has_value = bool(children_by_parent.get(emp.name))
 
 
 def get_report_summary(data, filters=None):

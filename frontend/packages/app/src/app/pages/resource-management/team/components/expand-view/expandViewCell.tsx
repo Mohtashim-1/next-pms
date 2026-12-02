@@ -17,6 +17,7 @@ import { TeamContext } from "../../../store/teamContext";
 import type { AllocationDataProps } from "../../../store/types";
 import { ResourceMergeAllocationProps } from "../../../utils/group";
 import { getIsBillableValue } from "../../../utils/helper";
+import { formatHours, roundHours } from "../../../utils/rollup";
 
 /**
  * This component is responsible for loading The expand view cell.
@@ -60,9 +61,11 @@ const ExpandViewCell = ({
   const { date: dateStr, day } = prettyDate(date);
   const title = project_name + " (" + dateStr + " - " + day + ")";
 
-  const total_allocated_hours = allocationsData ? allocationsData.total_allocated_hours : 0;
+  const total_allocated_hours = roundHours(allocationsData ? allocationsData.total_allocated_hours : 0);
 
-  const total_worked_hours = allocationsData ? allocationsData.total_worked_hours_resource_allocation : 0;
+  const total_worked_hours = roundHours(
+    allocationsData ? allocationsData.total_worked_hours_resource_allocation : 0
+  );
 
   const onCellClick = () => {
     updateDialogState({
@@ -105,8 +108,8 @@ const ExpandViewCell = ({
       cellClassName={mergeClassNames(getTableCellClass(index, weekIndex), getTodayDateCellClass(date))}
       value={
         tableView.view == "planned-vs-capacity" || tableView.view == "customer-view"
-          ? total_allocated_hours
-          : `${total_worked_hours} / ${total_allocated_hours}`
+          ? formatHours(total_allocated_hours)
+          : `${formatHours(total_worked_hours)} / ${formatHours(total_allocated_hours)}`
       }
       CustomHoverCardContent={() => {
         return (

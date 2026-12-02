@@ -6,6 +6,7 @@ from frappe import _, get_app_path, get_doc, read_file
 def after_install():
     create_roles()
     ensure_two_stage_timesheet_approval()
+    ensure_view_only_managers()
     add_project_manager_perm()
     setup_email_template()
     ensure_hr_approval_settings()
@@ -14,6 +15,7 @@ def after_install():
 
 def after_migrate():
     ensure_two_stage_timesheet_approval()
+    ensure_view_only_managers()
     setup_email_template()
     ensure_hr_approval_settings()
     ensure_desktop_icon()
@@ -112,6 +114,30 @@ def ensure_two_stage_timesheet_approval():
             )
 
     frappe.clear_cache(doctype="Timesheet")
+
+
+def ensure_view_only_managers():
+    """Employee field listing managers who may see (never approve) the employee's timesheets."""
+    import frappe
+    from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
+
+    if not frappe.db.exists("DocType", "Employee View Manager"):
+        return
+    create_custom_fields(
+        {
+            "Employee": [
+                {
+                    "fieldname": "custom_view_only_managers",
+                    "label": "View-only Managers",
+                    "fieldtype": "Table MultiSelect",
+                    "options": "Employee View Manager",
+                    "insert_after": "reports_to",
+                    "description": "See this employee's timesheets in Next PMS (read-only). Approval stays with Reports To.",
+                }
+            ]
+        },
+        update=True,
+    )
 
 
 def ensure_desktop_icon():

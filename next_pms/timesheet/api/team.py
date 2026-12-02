@@ -8,6 +8,7 @@ from frappe import (
     enqueue,
     get_all,
     get_doc,
+    get_roles,
     get_value,
     log_error,
     only_for,
@@ -186,6 +187,17 @@ def get_compact_view_data(
     return res
 
 
+def _view_only_scoped() -> bool:
+    """A user without a team-wide role who is a View-only Manager: limited to their assigned employees."""
+    from . import TEAM_WIDE_ROLES
+    from .employee import get_employee_from_user
+    from .utils import get_view_only_employees
+
+    if session.user == "Administrator" or set(get_roles()).intersection(TEAM_WIDE_ROLES):
+        return False
+    return bool(get_view_only_employees(get_employee_from_user()))
+
+
 def _employees_for_daily_chart(
     start_date,
     end_date,
@@ -218,7 +230,8 @@ def _employees_for_daily_chart(
         customer=customer,
         project_type=project_type,
         task=task,
-        ignore_permissions=True,
+        # Company-wide, except for users scoped to the employees assigned to them (view-only).
+        ignore_permissions=not _view_only_scoped(),
     )
     if not status_filter or not employees:
         return employees
@@ -348,6 +361,22 @@ def get_daily_hours_chart(
     }
 
 
+def _assert_may_approve(employee: str, timesheets: list) -> None:
+    """Line managers and HR approve; view-only managers and other approvers' sheets are refused."""
+    import frappe
+
+    from .employee import get_employee_from_user
+    from .utils import APPROVAL_ADMIN_ROLES, is_view_only_for
+
+    if session.user == "Administrator" or set(frappe.get_roles()).intersection(APPROVAL_ADMIN_ROLES):
+        return
+    actor = get_employee_from_user()
+    if is_view_only_for(employee, actor):
+        throw(_("You have view-only access to this employee's timesheets."), exc=frappe.PermissionError)
+    if any(row.get("custom_timesheet_approver") and row.custom_timesheet_approver != actor for row in timesheets):
+        throw(_("This timesheet is assigned to another Line Manager."), exc=frappe.PermissionError)
+
+
 @whitelist(methods=["POST"])
 @error_logger
 def approve_or_reject_timesheet(employee: str, status: str, dates: list[str] | None = None, note: str = ""):
@@ -366,13 +395,14 @@ def approve_or_reject_timesheet(employee: str, status: str, dates: list[str] | N
             "end_date": ["<=", current_week.get("end_date")],
             "docstatus": ["=", 0],
         },
-        ["name", "start_date", "employee"],
+        ["name", "start_date", "employee", "custom_timesheet_approver"],
     )
     if not timesheets:
         return throw(
             _("No timesheet found for the given date range."),
             exc=DoesNotExistError,
         )
+    _assert_may_approve(employee, [row for row in timesheets if str(row.start_date) in dates])
     for timesheet in timesheets:
         if str(timesheet.start_date) not in dates:
             continue

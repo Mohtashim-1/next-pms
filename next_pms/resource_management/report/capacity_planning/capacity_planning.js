@@ -29,5 +29,25 @@ frappe.query_reports["Capacity Planning"] = {
       reqd: 1,
       default: frappe.datetime.get_today(),
     },
+    {
+      fieldname: "company",
+      label: __("Company"),
+      fieldtype: "MultiSelectList",
+      options: "Company",
+      reqd: 0,
+      get_data: function (txt) {
+        return frappe.db.get_link_options("Company", txt);
+      },
+    },
+    {
+      fieldname: "department",
+      label: __("Department"),
+      fieldtype: "MultiSelectList",
+      options: "Department",
+      reqd: 0,
+      get_data: function (txt) {
+        return frappe.db.get_link_options("Department", txt);
+      },
+    },
   ],
 };

@@ -23,7 +23,7 @@ import type {
   UtilizationThresholds,
 } from "../../../store/types";
 import { DEFAULT_UTILIZATION_THRESHOLDS, getUtilizationHeatClass } from "../../../utils/utilization";
-import { normalizeRollupPeriod } from "../../../utils/rollup";
+import { formatHours, normalizeRollupPeriod, roundHours } from "../../../utils/rollup";
 
 type ResourceTeamTableCellProps = {
   employeeSingleDay: EmployeeResourceProps;
@@ -67,10 +67,15 @@ const ResourceTeamTableCellComponent = ({
     width: getCellWidthString(tableProperties.cellWidth * columnSpan),
   };
 
-  const allocatedHours = rollupPeriod === "week" ? weekData.total_allocated_hours : employeeSingleDay.total_allocated_hours;
-  const capacityHours =
-    rollupPeriod === "week" ? weekData.total_working_hours : employeeSingleDay.total_working_hours;
-  const workedHours = rollupPeriod === "week" ? weekData.total_worked_hours : employeeSingleDay.total_worked_hours;
+  const allocatedHours = roundHours(
+    rollupPeriod === "week" ? weekData.total_allocated_hours : employeeSingleDay.total_allocated_hours
+  );
+  const capacityHours = roundHours(
+    rollupPeriod === "week" ? weekData.total_working_hours : employeeSingleDay.total_working_hours
+  );
+  const workedHours = roundHours(
+    rollupPeriod === "week" ? weekData.total_worked_hours : employeeSingleDay.total_worked_hours
+  );
 
   const title = `${employee_name} (${periodLabel})`;
 
@@ -113,21 +118,17 @@ const ResourceTeamTableCellComponent = ({
     }
 
     if (employeeSingleDay.is_on_leave && rollupPeriod === "day") {
-      return employeeSingleDay.total_leave_hours;
+      return formatHours(employeeSingleDay.total_leave_hours);
     }
 
     if (tableView.view === "planned-vs-capacity") {
       if (rollupPeriod === "day") {
-        return allocatedHours;
+        return formatHours(allocatedHours);
       }
-      return `${allocatedHours} / ${capacityHours}`;
+      return `${formatHours(allocatedHours)} / ${formatHours(capacityHours)}`;
     }
 
-    if (rollupPeriod === "day") {
-      return `${workedHours} / ${allocatedHours}`;
-    }
-
-    return `${workedHours} / ${allocatedHours}`;
+    return `${formatHours(workedHours)} / ${formatHours(allocatedHours)}`;
   }, [
     allocatedHours,
     capacityHours,

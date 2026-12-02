@@ -12,14 +12,46 @@ export type RollupColumn = {
   dateIndex?: number;
 };
 
+const VALID_ROLLUP_PERIODS: RollupPeriod[] = ["day", "week", "month"];
+
+/** Coerce select-list / URL values that may arrive as string[] into a scalar. */
+export const firstSelectValue = (value: unknown, fallback: string): string => {
+  if (Array.isArray(value)) {
+    const nested = value[0];
+    if (Array.isArray(nested)) {
+      return String(nested[0] || fallback);
+    }
+    return String(nested || fallback);
+  }
+  if (typeof value === "string" && value) {
+    return value;
+  }
+  return fallback;
+};
+
 export const normalizeRollupPeriod = (
-  rollupPeriod?: RollupPeriod,
+  rollupPeriod?: RollupPeriod | string | string[],
   combineWeekHours?: boolean
 ): RollupPeriod => {
-  if (rollupPeriod) {
-    return rollupPeriod;
+  const raw = firstSelectValue(rollupPeriod, "");
+  if (VALID_ROLLUP_PERIODS.includes(raw as RollupPeriod)) {
+    return raw as RollupPeriod;
   }
   return combineWeekHours ? "week" : "day";
+};
+
+/** Round planned/actual hours for display and totals (avoids 3.6000000000000005). */
+export const roundHours = (value: number | string | null | undefined, decimals = 1): number => {
+  const num = Number(value);
+  if (!Number.isFinite(num)) {
+    return 0;
+  }
+  const factor = 10 ** decimals;
+  return Math.round(num * factor) / factor;
+};
+
+export const formatHours = (value: number | string | null | undefined, decimals = 1): string => {
+  return roundHours(value, decimals).toFixed(decimals);
 };
 
 export const getRollupColumns = (dates: DateProps[], period: RollupPeriod): RollupColumn[] => {
@@ -115,10 +147,10 @@ export const aggregateEmployeePeriod = (
 
   return {
     date: dates[0],
-    total_allocated_hours: totalAllocatedHours,
-    total_worked_hours: totalWorkedHours,
-    total_working_hours: totalWorkingHours,
-    total_leave_hours: totalLeaveHours,
+    total_allocated_hours: roundHours(totalAllocatedHours),
+    total_worked_hours: roundHours(totalWorkedHours),
+    total_working_hours: roundHours(totalWorkingHours),
+    total_leave_hours: roundHours(totalLeaveHours),
     is_on_leave: isOnLeave,
     total_allocation_count: allocationsByName.size,
     employee_resource_allocation_for_given_date: Array.from(allocationsByName.values()),

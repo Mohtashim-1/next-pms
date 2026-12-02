@@ -69,6 +69,8 @@ export const Approval = ({ onClose, employee, startDate, endDate, isAprrovalDial
     max_week: 1,
     holiday_with_description: true,
   });
+  // Set by the server for employees this user may only view (View-only Manager on the Employee).
+  const viewOnly = Boolean((data?.message as { view_only?: boolean } | undefined)?.view_only);
   const handleOpen = () => {
     if (isRejecting || isSubmitting) return;
     onClose(selectedDates[0]);
@@ -171,7 +173,7 @@ export const Approval = ({ onClose, employee, startDate, endDate, isAprrovalDial
                           key={index}
                           employee={employee}
                           hasLeave={data.hasLeave}
-                          showCheckbox
+                          showCheckbox={!viewOnly}
                           onCheckedChange={handleCheckboxChange}
                           checkboxClassName={mergeClassNames(
                             submittedTime && "data-[state=checked]:bg-success border-success"
@@ -196,13 +198,18 @@ export const Approval = ({ onClose, employee, startDate, endDate, isAprrovalDial
                           hourInputClassName="max-sm:ml-0 "
                           setIsAddTimeOpen={setIsAddTimeOpen}
                           setTask={setTask}
-                          hideEdit={false}
+                          hideEdit={viewOnly}
                         />
                       );
                     })}
                 </div>
                 <Separator />
               </div>
+              {viewOnly ? (
+                <p className="mt-5 rounded-md border bg-muted px-3 py-2 text-sm text-muted-foreground">
+                  View only — you can see this timesheet but approval stays with the employee&apos;s line manager.
+                </p>
+              ) : (
               <SheetFooter className="sm:justify-start mt-5 flex-col gap-y-4 w-full">
                 <Button onClick={handleApproval} variant="success" disabled={selectedDates.length == 0 || isSubmitting}>
                   {isSubmitting ? <LoaderCircle className="animate-spin w-4 h-4" /> : <Check />}
@@ -218,6 +225,7 @@ export const Approval = ({ onClose, employee, startDate, endDate, isAprrovalDial
                   disabled={selectedDates.length == 0 || isRejecting}
                 />
               </SheetFooter>
+              )}
             </>
           )}
         </SheetContent>

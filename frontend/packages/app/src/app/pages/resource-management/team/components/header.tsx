@@ -25,7 +25,7 @@ import SkillSearch from "./skillSearch";
 import { ResourceFormContext } from "../../store/resourceFormContext";
 import { TeamContext } from "../../store/teamContext";
 import type { PermissionProps, ResourceTeam, RollupPeriod, Skill } from "../../store/types";
-import { normalizeRollupPeriod } from "../../utils/rollup";
+import { firstSelectValue, normalizeRollupPeriod } from "../../utils/rollup";
 import { createFilter } from "../utils";
 
 /**
@@ -43,7 +43,7 @@ const ResourceTeamHeaderSection = ({ viewData }: { viewData: ViewData }) => {
   const [teamParam] = useQueryParam<string[]>("team", []);
   const [locationParam] = useQueryParam<string[]>("location", []);
   const [roleParam] = useQueryParam<string[]>("role", []);
-  const [groupByParam] = useQueryParam<ResourceGroupByDimension>("group-by", "employee");
+  const [groupByParam, setGroupByParam] = useQueryParam<ResourceGroupByDimension>("group-by", "employee");
   const [viewParam, setViewParam] = useQueryParam<string>("view-type", viewData.filters.view || "");
   const user = useSelector((state: RootState) => state.user);
   const [rollupPeriodParam, setRollupPeriodParam] = useQueryParam<RollupPeriod>(
@@ -110,13 +110,20 @@ const ResourceTeamHeaderSection = ({ viewData }: { viewData: ViewData }) => {
       userGroup: teamParam && teamParam.length > 0 ? teamParam : viewData.filters.userGroup ?? [],
       branch: locationParam && locationParam.length > 0 ? locationParam : viewData.filters.branch ?? [],
       roles: roleParam && roleParam.length > 0 ? roleParam : viewData.filters.roles ?? [],
-      groupBy: groupByParam || (viewData.filters.groupBy as ResourceGroupByDimension) || "employee",
+      groupBy: firstSelectValue(
+        groupByParam || viewData.filters.groupBy,
+        "employee"
+      ) as ResourceGroupByDimension,
     });
 
     const rollupPeriod = normalizeRollupPeriod(
       rollupPeriodParam || (viewData.filters.rollupPeriod as RollupPeriod),
       viewData.filters.combineWeekHours
     );
+    // Re-write scalar URL params so stale ["day"] / [["employee"]] cannot win the race
+    const groupBy = firstSelectValue(groupByParam || viewData.filters.groupBy, "employee") as ResourceGroupByDimension;
+    setGroupByParam(groupBy);
+    setRollupPeriodParam(rollupPeriod);
     updateTableView({
       ...tableView,
       view: CurrentViewParam,
@@ -254,15 +261,20 @@ const ResourceTeamHeaderSection = ({ viewData }: { viewData: ViewData }) => {
     {
       queryParameterName: "group-by",
       handleChange: (value: string | string[]) => {
-        updateGroupBy((value as ResourceGroupByDimension) || "employee");
+        const next = firstSelectValue(value, "employee") as ResourceGroupByDimension;
+        setGroupByParam(next);
+        updateGroupBy(next);
       },
       handleDelete: () => {
+        setGroupByParam("employee");
         updateGroupBy("employee");
       },
       type: "select-list",
-      value: [filters.groupBy ?? "employee"],
+      value: [firstSelectValue(filters.groupBy, "employee")],
       shouldFilterComboBox: false,
       isMultiComboBox: false,
+      // Header owns this URL param — avoid a second useQueryParam writer in Filter
+      hideQueryParam: true,
       label: "Group By",
       data: (["employee", "department", "designation", "business_unit", "team", "location", "role"] as ResourceGroupByDimension[]).map(
         (dimension) => ({
@@ -270,7 +282,7 @@ const ResourceTeamHeaderSection = ({ viewData }: { viewData: ViewData }) => {
           value: dimension,
         })
       ),
-      queryParameterDefault: ["employee"],
+      queryParameterDefault: "employee",
     },
     {
       queryParameterName: "department",
@@ -492,7 +504,7 @@ const ResourceTeamHeaderSection = ({ viewData }: { viewData: ViewData }) => {
     {
       queryParameterName: "rollup-period",
       handleChange: (value: string | string[]) => {
-        const rollupPeriod = (value as RollupPeriod) || "day";
+        const rollupPeriod = firstSelectValue(value, "day") as RollupPeriod;
         setRollupPeriodParam(rollupPeriod);
         setRollupPeriod(rollupPeriod);
       },
@@ -500,13 +512,15 @@ const ResourceTeamHeaderSection = ({ viewData }: { viewData: ViewData }) => {
       value: [activeRollupPeriod],
       shouldFilterComboBox: false,
       isMultiComboBox: false,
+      // Header owns this URL param — avoid a second useQueryParam writer in Filter
+      hideQueryParam: true,
       label: "Rollup",
       data: [
         { label: "Day", value: "day" },
         { label: "Week", value: "week" },
         { label: "Month", value: "month" },
       ],
-      queryParameterDefault: ["day"],
+      queryParameterDefault: "day",
     },
   ];
 

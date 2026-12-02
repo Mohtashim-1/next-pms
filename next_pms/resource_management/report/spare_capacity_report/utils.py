@@ -42,6 +42,14 @@ def get_employee_filters(filters=None, has_bu_field=False):
     if filters.get("designation"):
         employee_filters["designation"] = ["in", filters["designation"]]
 
+    if filters.get("department"):
+        departments = filters["department"]
+        if isinstance(departments, (list, tuple)):
+            if departments:
+                employee_filters["department"] = ["in", list(departments)]
+        else:
+            employee_filters["department"] = departments
+
     if filters.get("business_unit") and has_bu_field:
         employee_filters[BU_FIELD_NAME] = ["in", filters["business_unit"]]
 
